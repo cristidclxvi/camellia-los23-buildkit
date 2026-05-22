@@ -1,0 +1,7 @@
+# editor / temp
+*~
+*.swp
+.DS_Store
+
+# do not commit local build state
+test-output/

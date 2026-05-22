@@ -1,0 +1,4 @@
+# Import kleaf common settings.
+import build/kernel/kleaf/common.bazelrc
+
+# Native x86_64 host - no platform override needed.

@@ -1,0 +1,9 @@
+# Import kleaf common settings.
+import build/kernel/kleaf/common.bazelrc
+
+# Apple Silicon (arm64) host workaround: the kleaf hermetic toolchain ships
+# linux-x86 binaries. OrbStack provides transparent Rosetta translation so
+# the binaries run, but Bazel will not dispatch them unless told the host
+# can execute x86_64 actions.
+build --host_platform=//camellia_local/platforms:linux_x86_64
+build --extra_execution_platforms=//camellia_local/platforms:linux_x86_64
