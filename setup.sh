@@ -68,17 +68,29 @@ mkdir -p "$HOME/los23"
   "$MODULES_DIR"
 
 # ---------------------------------------------------------------------------
-echo "[6/7] Layering camellia trees into the ACK workspace via symlinks"
+echo "[6/7] Layering camellia trees into the ACK workspace"
 cd "$WORKSPACE"
 
-# Modules tree symlinked into kernel_device_modules-6.6
+# Modules tree symlinked into kernel_device_modules-6.6 plus side trees
 ln -snf "$MODULES_DIR/kernel/kernel_device_modules-6.6" kernel_device_modules-6.6
 ln -snf "$MODULES_DIR/kernel/build/bazel_mgk_rules"    build/bazel_mgk_rules
 ln -snf "$MODULES_DIR/kernel/vendor"                   vendor
 ln -snf "$MODULES_DIR/kernel/oplus"                    oplus
 
+# kleaf expects //kernel-6.6:modules.bzl - point it at the ACK common kernel.
+ln -snf common kernel-6.6
+
+# Top-level build.config.* are referenced by kleaf relatively; mirror them
+# from common/ via symlinks (kleaf workspace_setup normally does this).
+for cfg in common/build.config.*; do
+  [ -e "$cfg" ] && ln -snf "$cfg" "$(basename "$cfg")"
+done
+
 # Workspace-level patches
+rm -rf "$WORKSPACE/camellia_local"
 cp -r "$BUILDKIT_DIR/camellia_local" "$WORKSPACE/camellia_local"
+
+# Pick the right bazelrc for this host
 if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
   cp "$BUILDKIT_DIR/bazelrc.arm64-host" "$WORKSPACE/.bazelrc"
   echo "    arm64 host detected, using Rosetta platform override"
@@ -87,10 +99,12 @@ else
   echo "    x86_64 host detected, no platform override needed"
 fi
 
-# WORKSPACE patches for MTK rules
-WORKSPACE_FILE="$WORKSPACE/WORKSPACE"
-if ! grep -q "mgk_internal" "$WORKSPACE_FILE" 2>/dev/null; then
-  cat > "$WORKSPACE_FILE" <<"WS_EOF"
+# WORKSPACE is initially a symlink to upstream kleaf - replace with our patched
+# file (MTK rules registered before define_kleaf_workspace()).
+rm -f "$WORKSPACE/WORKSPACE"
+cat > "$WORKSPACE/WORKSPACE" <<"WS_EOF"
+# camellia LOS 23 patched WORKSPACE: MTK rules + ACK kleaf.
+
 new_local_repository(
     name = "mgk_internal",
     path = "vendor/mediatek",
@@ -113,9 +127,8 @@ define_kleaf_workspace()
 load("//build/kernel/kleaf:workspace_epilog.bzl", "define_kleaf_workspace_epilog")
 define_kleaf_workspace_epilog()
 WS_EOF
-fi
 
-# Bazel version pin (7.6.1 is the last that supports legacy WORKSPACE without bzlmod)
+# Bazel version pin (7.6.1 is last that supports legacy WORKSPACE)
 echo "7.6.1" > "$WORKSPACE/.bazelversion"
 
 # ---------------------------------------------------------------------------
